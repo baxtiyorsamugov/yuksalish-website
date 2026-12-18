@@ -41,6 +41,22 @@ jobs:
           docker compose --env-file .env.example -f compose.yaml config -q
           docker compose --env-file .env.example -f compose.yaml -f compose.legacy.yaml config -q
 
+      - name: Build staging image
+        run: docker build -f Dockerfile.render -t yuksalish-staging-test .
+
+      - name: Smoke test staging image
+        run: |
+          docker run -d --name yuksalish-staging-test -p 127.0.0.1:8091:80 yuksalish-staging-test
+          ready=0
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8091/uz | grep -q 'Yuksalish'; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+
       - name: Start site and test database connection
         run: |
           docker compose --env-file .env.example up -d --build web
@@ -78,4 +94,6 @@ jobs:
 
       - name: Stop containers
         if: always()
-        run: docker compose --env-file .env.example down -v
+        run: |
+          docker rm -f yuksalish-staging-test 2>/dev/null || true
+          docker compose --env-file .env.example down -v
