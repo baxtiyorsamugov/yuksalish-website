@@ -1,6 +1,6 @@
 :root{--navy:#0a2350;--s0:#1358ba;--s1:#3a8fe6;--s2:#a9d6fb;--star:0;--sun:.7;--gut:max(4.4vw,20px);--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0;margin:0}
-html{-webkit-text-size-adjust:100%;background:#7fc0f7}html.lenis{height:auto}
+html{-webkit-text-size-adjust:100%;background:var(--s2)}html.lenis{height:auto}
 body{color:var(--navy);font:400 18px/1.5 Commissioner,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit;text-decoration:none}img{display:block;max-width:100%;height:auto}ul{list-style:none;padding:0}
 :focus-visible{outline:2px solid currentColor;outline-offset:6px}
@@ -8,7 +8,7 @@ h1,h2,h3{font-weight:200;line-height:1.02;letter-spacing:-.035em;text-wrap:balan
 h2{font-size:clamp(42px,6.6vw,116px)}
 .skip{position:absolute;left:-999px;z-index:20;background:#fff;padding:12px 18px}.skip:focus{left:8px;top:8px}
 
-/* Слои: небо 0, заголовок и фотографии 1, облака 2, текст 3. Поэтому облака проходят перед снимками, но не перед текстом. */
+/* Слои: небо 0, заголовок 1, облака и птицы 2, фотографии и текст 3. Поэтому облака закрывают только заголовок. */
 .sky{position:fixed;inset:0;z-index:0;overflow:hidden;background:linear-gradient(var(--s0),var(--s1) 52%,var(--s2) 88%)}
 .stars{position:absolute;inset:0;width:100%;height:100%;opacity:var(--star)}
 .sun{position:absolute;right:-34vmax;top:-46vmax;width:104vmax;height:104vmax;border-radius:50%;opacity:var(--sun);background:radial-gradient(closest-side,#fff 0,#ffffffb8 14%,#ffffff52 40%,#ffffff1a 70%,#fff0 100%)}
@@ -43,7 +43,7 @@ dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 4vw;paddi
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 40px}
 .work{padding:10svh var(--gut) 10svh}.job{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:24px 4vw;align-items:end;margin-top:9svh}.job:nth-of-type(2){grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)}.job:nth-of-type(2) figure{order:2}
 .job,.job>div{position:relative}.work .job{z-index:auto}.job>div{z-index:3;padding-bottom:6svh}.fact{display:grid;gap:2px;margin-top:16px;padding-top:14px!important;border-top:1px solid #0a235040}.fact span:first-child{font-size:15px}.fact span:last-child{font-weight:500}
-figure{position:relative;z-index:1;overflow:hidden;border-radius:6px;transition:transform .9s var(--ease);will-change:transform}figure img{width:100%;aspect-ratio:3/2;object-fit:cover}
+figure{position:relative;z-index:3;overflow:hidden;border-radius:6px;transition:transform .9s var(--ease);will-change:transform}figure img{width:100%;aspect-ratio:3/2;object-fit:cover}
 .job h3{font-size:clamp(30px,3.15vw,56px);max-width:11em}.job p{padding-top:12px}
 
 .land{padding:12svh var(--gut) 12svh}.land h2{max-width:9em}.land>p{max-width:32ch;padding-top:26px;font-size:clamp(18px,1.4vw,22px)}
@@ -57,7 +57,7 @@ figure{position:relative;z-index:1;overflow:hidden;border-radius:6px;transition:
 .allies{padding:8svh var(--gut) 6svh}.allies h2{max-width:10em}.allies ul{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(30px,4.6vw,76px) clamp(20px,4vw,70px);padding-top:7svh}
 .allies a{display:grid;place-items:center;height:76px;transition:transform .6s var(--ease)}.allies a:hover{transform:translateY(-8px)}.allies img{max-height:72px;width:min(100%,140px);height:100%;object-fit:contain;mix-blend-mode:multiply}
 
-.join{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:135svh;padding:26svh var(--gut) 40svh;text-align:center;color:#fff}
+.join{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:135svh;padding:26svh var(--gut) 40svh;text-align:center;transition:color .4s}.high .join{color:#fff}
 .join h2{font-size:clamp(52px,10.4vw,196px);letter-spacing:-.05em;line-height:.98;max-width:8em}.join p{max-width:30em;padding:34px 0;font-size:clamp(18px,1.5vw,23px)}
 footer{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:40px 5vw;padding:clamp(50px,6vw,96px) var(--gut);background:#070f33;color:#fff}footer p{padding-top:16px}footer nav{columns:2}footer nav a{display:block;padding:7px 0}footer a:hover{text-decoration:underline;text-underline-offset:6px}
 address{display:grid;gap:10px;font-style:normal;justify-items:start}.mail{font-size:clamp(30px,2.8vw,46px);font-weight:200;letter-spacing:-.03em}address span a{margin-right:16px;text-decoration:underline;text-underline-offset:6px}

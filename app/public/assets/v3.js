@@ -14,49 +14,62 @@ const skies = {
   day: S(1.8, 1.02, 0, 0, .9, '#59b0f8', '#94d0ff', '#e6f5ff', '#ffffff', '#a3c6ee'),
   warm: S(2.05, 1.08, 0, 0, 1, '#66b6f8', '#b3dcfd', '#ffe6d3', '#fffaf3', '#b3c5e8'),
   azure: S(2.6, 1.05, 0, 0, .8, '#4da8f5', '#8acbff', '#d8efff', '#ffffff', '#98bfeb'),
-  space: S(3.4, 1.38, 0, 1, 0, '#050a2a', '#1a2f80', '#b57fb4', '#c3a2d6', '#28367f'),
+  space: S(3.4, 1.38, 0, 1, 0, '#050a2a', '#1a2f80', '#b57fb4', '#c3a2d6', '#3b408f'),
 };
 
 const frag = `precision highp float;
-uniform vec2 R,look;uniform float T,alt,pitch,mist,gust,calmTop;uniform vec3 lit,shade,haze,sun;uniform sampler2D N,W;
+uniform vec2 R,look,shift;uniform float T,alt,pitch,mist,gust,calmTop,keep,tick;uniform vec3 lit,shade,haze,sun;uniform sampler2D N,W,P;
 float n3(vec3 x){vec3 p=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 g=texture2D(N,(p.xy+vec2(37.,239.)*p.z+f.xy+.5)/256.).xy;return mix(g.x,g.y,f.z);}
-float map(vec3 p,float far){vec3 q=p*.78+vec3(T*.035,gust,T*.08);float f=.46*n3(q);q=q*2.03+1.7;f+=.34*abs(n3(q)*2.-1.);q=q*2.05;f+=.17*abs(n3(q)*2.-1.);
- if(far<16.){q=q*2.1+vec3(0.,T*.05,0.);f+=.085*n3(q);if(far<7.)f+=.04*n3(q*2.2);}
+const mat2 M=mat2(.8,.6,-.6,.8);
+float map(vec3 p,float far){vec3 q=p*.78;q.xz=M*q.xz;q+=vec3(T*.035,gust,T*.08);float f=.46*n3(q);q=q*2.03+1.7;q.xz=M*q.xz;f+=.34*abs(n3(q)*2.-1.);q=q*2.05;q.xz=M*q.xz;f+=.17*abs(n3(q)*2.-1.);
+ if(far<16.){q=q*2.1+vec3(0.,T*.05,0.);f+=.085*n3(q)*smoothstep(16.,9.,far);if(far<7.)f+=.04*n3(q*2.2)*smoothstep(7.,4.,far);}
  float big=smoothstep(.38,.86,n3(vec3(p.x*.24+3.,.5,p.z*.24+T*.02)));return clamp((-1.-p.y+f*1.75+big*1.75)*1.7,0.,1.);}
-float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float grain(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))+tick*.61803);}
 void main(){vec2 s=gl_FragCoord.xy/R,uv=(2.*gl_FragCoord.xy-R)/min(R.y,R.x*1.4);
  vec3 ro=vec3(look.x*.5,alt,0.),rd=normalize(vec3(uv.x+look.x*.12,uv.y+pitch-1.+look.y*.08,1.55));
- float wipe=texture2D(W,s).r;float hold=calmTop*smoothstep(.16,.5,s.y);vec4 sum=vec4(0.);
+ vec3 w3=texture2D(W,s).rgb;float wipe=w3.r;vec2 flow=(w3.gb-128./255.)*2.;float part=wipe*(.6+.8*n3(vec3(uv*3.2-flow,T*.15))),rim=wipe*(1.-wipe);float hold=calmTop*smoothstep(.16,.5,s.y);vec4 sum=vec4(0.);
  float top=2.35,t=.25;if(ro.y>top)t=rd.y<-.002?(top-ro.y)/rd.y:1e3;float end=rd.y>.002?(top-ro.y)/rd.y:46.;
- t+=(.06+.03*t)*hash(gl_FragCoord.xy+fract(T)*61.);
- for(int i=0;i<52;i++){if(sum.a>.985||t>end||t>46.)break;vec3 p=ro+rd*t;
-  float d=map(p,t)-wipe*1.25-hold*1.1;
-  if(d>.01){float l=clamp((d-map(p+sun*.42,t+3.)+wipe*.6)/.62,0.,1.);vec3 c=mix(shade,lit,clamp(l*.8+.42*smoothstep(-.7,1.6,p.y),0.,1.));
-   c=mix(c,haze,1.-exp(-.0014*t*t));float a=min(d*(.42+.02*t),1.)*(1.-smoothstep(34.,46.,t));sum+=vec4(c*a,a)*(1.-sum.a);}
-  t+=max(.075,.048*t);}
- if(rd.y>.02){vec2 c=rd.xz/(rd.y+.16);float w=n3(vec3(c.x*.7+T*.012,c.y*1.9,5.))*.55+n3(vec3(c.x*1.9+T*.02,c.y*5.2,9.))*.3+n3(vec3(c.x*4.6,c.y*11.,2.))*.15;
-  float ci=smoothstep(.46,.8,w)*smoothstep(.02,.34,rd.y)*.62*(1.-calmTop*.85)*(1.-wipe);sum+=vec4(lit*ci,ci)*(1.-sum.a);}
- float fog=n3(vec3(uv*1.5,T*.12))*.6+n3(vec3(uv*3.4+4.,T*.17))*.4;float m=smoothstep(0.,1.,mist*2.1-fog*1.1)*(1.-wipe*.3);
+ float st=mix(.048,.036,smoothstep(2.8,3.3,alt));t+=max(.075,st*t)*grain(gl_FragCoord.xy);
+ for(int i=0;i<52;i++){if(sum.a>.985||t>end||t>46.)break;vec3 p=ro+rd*t;p.xy-=flow*vec2(.62,.4)*min(t,6.);
+  float d=map(p,t)-part*1.2+rim*.55-hold*1.1;
+  if(d>.01){float l=clamp((d-map(p+sun*.42,t+3.)+part*.3)/.62,0.,1.);vec3 c=mix(shade,lit,clamp(l*.8+.42*smoothstep(-.7,1.6,p.y),0.,1.));
+   c=mix(mix(c,lit,wipe*.4),haze,1.-exp(-.0014*t*t));float a=min(d*(.42+.02*t)*st/.048,1.)*(1.-smoothstep(34.,46.,t));sum+=vec4(c*a,a)*(1.-sum.a);}
+  t+=max(.075,st*t);}
+ if(rd.y>.02){vec2 c=rd.xz/(rd.y+.16)-flow*.5;float w=n3(vec3(c.x*.7+T*.012,c.y*1.9,5.))*.55+n3(vec3(c.x*1.9+T*.02,c.y*5.2,9.))*.3+n3(vec3(c.x*4.6,c.y*11.,2.))*.15;
+  float ci=smoothstep(.46,.8,w)*smoothstep(.02,.34,rd.y)*.62*(1.-calmTop*.85)*(1.-part*.6);sum+=vec4(lit*ci,ci)*(1.-sum.a);}
+ float fog=n3(vec3(uv*1.5-flow*.7,T*.12))*.6+n3(vec3(uv*3.4+4.-flow*1.4,T*.17))*.4;float m=smoothstep(0.,1.,mist*2.1-fog*1.1)*(1.-part*.5);
  vec3 mc=mix(vec3(.9,.955,1.),vec3(1.),smoothstep(.25,.75,fog));sum=sum*(1.-m)+vec4(mc,1.)*m;
- gl_FragColor=sum;}`;
+ vec2 was=s+shift;float k=was.x<0.||was.x>1.||was.y<0.||was.y>1.?1.:keep;gl_FragColor=mix(texture2D(P,was),sum,k);}`;
+// Вывод на экран: лёгкое сглаживание при увеличении и дизеринг против полос на градиенте.
+const show = `precision highp float;uniform vec2 R,Q;uniform sampler2D P;
+void main(){vec2 s=gl_FragCoord.xy/R,o=.42/Q;vec4 c=(texture2D(P,s+o)+texture2D(P,s-o)+texture2D(P,s+vec2(o.x,-o.y))+texture2D(P,s+vec2(-o.x,o.y)))*.25;
+ float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;gl_FragColor=clamp(c+g/255.*c.a,0.,1.);}`;
 
 const cv = $('.clouds'), gl = cv.getContext('webgl', {alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'high-performance'});
-const WX = 96, WY = 54, wipe = new Float32Array(WX * WY), wipeOut = new Uint8Array(WX * WY);
-let U = null, scale = innerWidth < 760 ? .5 : .55;
+const WX = 96, WY = 54, wind = [0, 1, 2].map(() => new Float32Array(WX * WY)), [wipe, wx, wy] = wind, windOut = new Uint8Array(WX * WY * 3).fill(128);
+let U = null, V, sky, out, half, past = [], pw = 0, ph = 0, tick = 0, was = null, scale = innerWidth < 760 ? .5 : .55;
+const tex = (unit, wrap) => { const o = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, o); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return o; };
+// Два кадра истории: новый кадр подмешивается к прошлому, поэтому зерно лучей усредняется и облака не мерцают.
+function history() {
+  past.forEach(p => { gl.deleteTexture(p.t); gl.deleteFramebuffer(p.f); });
+  const make = type => [0, 1].map(() => { const t = tex(2, gl.CLAMP_TO_EDGE), f = gl.createFramebuffer(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pw, ph, 0, gl.RGBA, type, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return {t, f, ok: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE}; });
+  past = make(half || gl.UNSIGNED_BYTE); if (half && !past[0].ok) { half = null; past = make(gl.UNSIGNED_BYTE); } was = null;
+}
 function setup() {
   if (!gl) return;
   const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
-  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, frag)); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
-  gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const at = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  const link = src => { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, src)); gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr); return gl.getProgramParameter(pr, gl.LINK_STATUS) && pr; };
+  sky = link(frag); out = link(show); if (!sky || !out) return;
+  half = gl.getExtension('OES_texture_half_float_linear') && gl.getExtension('EXT_color_buffer_half_float') && gl.getExtension('OES_texture_half_float')?.HALF_FLOAT_OES; past = []; pw = 0;
+  gl.useProgram(sky); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   // Шум: G — это R со сдвигом (37, 239), так одна выборка даёт два соседних слоя по z.
   let seed = 7; const r = new Uint8Array(65536).map(() => (seed = seed * 16807 % 2147483647) % 256), px = new Uint8Array(65536 * 4);
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y * 256 + x; px[i * 4] = r[i]; px[i * 4 + 1] = r[((y + 239) & 255) * 256 + ((x + 37) & 255)]; px[i * 4 + 3] = 255; }
-  const tex = (unit, wrap) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   tex(0, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); tex(1, gl.CLAMP_TO_EDGE);
-  U = {}; for (const k of ['R', 'look', 'T', 'alt', 'pitch', 'mist', 'gust', 'calmTop', 'lit', 'shade', 'haze', 'sun', 'N', 'W']) U[k] = gl.getUniformLocation(pr, k);
-  gl.uniform1i(U.N, 0); gl.uniform1i(U.W, 1); gl.uniform3fv(U.sun, [.52, .64, .35].map(v => v / .895));
+  U = {}; for (const k of ['R', 'look', 'T', 'alt', 'pitch', 'mist', 'gust', 'calmTop', 'keep', 'tick', 'shift', 'lit', 'shade', 'haze', 'sun', 'N', 'W', 'P']) U[k] = gl.getUniformLocation(sky, k);
+  V = {}; for (const k of ['R', 'Q', 'P']) V[k] = gl.getUniformLocation(out, k);
+  gl.uniform1i(U.N, 0); gl.uniform1i(U.W, 1); gl.uniform1i(U.P, 2); gl.uniform3fv(U.sun, [.52, .64, .35].map(v => v / .895));
 }
 setup();
 cv.addEventListener('webglcontextlost', ev => { ev.preventDefault(); U = null; });
@@ -69,7 +82,7 @@ const depth = [['.ways h2', .1], ['.way:nth-of-type(1)', -.06], ['.way:nth-of-ty
 const topOf = el => { let y = 0; for (; el; el = el.offsetParent) y += el.offsetTop; return y; };
 function size() {
   vh = innerHeight; vw = innerWidth;
-  cv.width = Math.max(2, Math.round(vw * scale)); cv.height = Math.max(2, Math.round(vh * scale));
+  cv.width = vw; cv.height = vh;
   marks = [];
   for (const el of $$('[data-sky]')) { const y = topOf(el), h = el.offsetHeight, sky = skies[el.dataset.sky];
     if (el.matches('.hero')) { marks.push([0, sky], [vh * .12, sky], [h - vh * .95, skies.dive]); continue; }
@@ -90,7 +103,7 @@ function skyAt(y) {
 }
 
 // Камера плывёт за прокруткой с инерцией: быстрый скролл не дёргает облака. Числа — время отклика в секундах.
-const LAG = [1.7, 1.7, .75, .5, .8]; let cam = null;
+const LAG = [1.7, 1.7, .45, .4, .8]; let cam = null;
 function glide(to, dt) {
   if (!cam || calm) return cam = to;
   return cam = {n: to.n.map((v, i) => mix(cam.n[i], v, 1 - Math.exp(-dt / LAG[i]))), c: to.c.map((c, i) => c.map((v, q) => mix(cam.c[i][q], v, 1 - Math.exp(-dt / .5))))};
@@ -110,19 +123,35 @@ function birds(dt, y, vy, mist, star) {
   }
 }
 
-// Ветер: след курсора или пальца расчищает облака, потом они медленно смыкаются.
+// Ветер: курсор или палец увлекает облака за собой и раздвигает их, след сносит потоком, потом облака смыкаются.
 const ptr = {x: innerWidth * .6, y: innerHeight * .5, lx: 0, ly: 0, v: 0, on: false}, look = {x: 0, y: 0};
 addEventListener('pointermove', ev => { if (ptr.on) blow(ev.clientX, ev.clientY); else { ptr.lx = ev.clientX; ptr.ly = ev.clientY; ptr.on = true; } ptr.x = ev.clientX; ptr.y = ev.clientY; }, {passive: true});
 addEventListener('touchmove', ev => { const t = ev.touches[0]; blow(t.clientX, t.clientY); }, {passive: true});
-addEventListener('touchend', () => { ptr.on = false; });
+addEventListener('touchend', () => { ptr.on = false; }); root.addEventListener('pointerleave', () => { ptr.on = false; });
 function blow(x, y) {
   if (calm) return;
   const dx = x - ptr.lx, dy = y - ptr.ly, len = Math.hypot(dx, dy); if (len > vw * .5) { ptr.lx = x; ptr.ly = y; return; }
-  const n = Math.ceil(len / 24), rad = Math.max(vw, vh) * .062, force = clamp(len / 26) * .5;
-  for (let i = 1; i <= n; i++) { const px = ptr.lx + dx * i / n, py = ptr.ly + dy * i / n, gx = vw / WX, gy = vh / WY;
-    for (let cy = Math.max(0, Math.floor((py - rad * 2) / gy)); cy < Math.min(WY, (py + rad * 2) / gy); cy++) for (let cx = Math.max(0, Math.floor((px - rad * 2) / gx)); cx < Math.min(WX, (px + rad * 2) / gx); cx++) {
-      const q = ((cx + .5) * gx - px) ** 2 + ((cy + .5) * gy - py) ** 2, j = (WY - 1 - cy) * WX + cx; wipe[j] = Math.min(1, wipe[j] + force * Math.exp(-q / (rad * rad))); } }
+  const n = Math.ceil(len / 24), rad = Math.max(vw, vh) * .06, force = clamp(len / 26) * .34, gx = vw / WX, gy = vh / WY;
+  for (let i = 1; i <= n; i++) puff(ptr.lx + dx * i / n, ptr.ly + dy * i / n, rad, force, clamp(dx / gx * 9, -16, 16), clamp(-dy / gy * 9, -16, 16));
   ptr.lx = x; ptr.ly = y;
+}
+function puff(px, py, rad, force, u, v) {
+  const gx = vw / WX, gy = vh / WY; awake = 4;
+  for (let cy = Math.max(0, Math.floor((py - rad * 2) / gy)); cy < Math.min(WY, (py + rad * 2) / gy); cy++) for (let cx = Math.max(0, Math.floor((px - rad * 2) / gx)); cx < Math.min(WX, (px + rad * 2) / gx); cx++) {
+      const q = ((cx + .5) * gx - px) ** 2 + ((cy + .5) * gy - py) ** 2, j = (WY - 1 - cy) * WX + cx, g = force * Math.exp(-q / (rad * rad)); wipe[j] += (.92 - wipe[j]) * g; if (u || v) { wx[j] += (u - wx[j]) * g; wy[j] += (v - wy[j]) * g; } }
+}
+// Поле ветра переносит само себя (сетка 96×54), поэтому след закручивается и тает, а не стоит дырой.
+let awake = 0; const old = wind.map(a => new Float32Array(a));
+function blowOn(dt) {
+  if (ptr.on) puff(ptr.x, ptr.y, Math.max(vw, vh) * .05, dt * .9, 0, 0);
+  if ((awake -= dt) < 0) return;
+  wind.forEach((a, i) => old[i].set(a)); const fade = [Math.exp(-dt * .6), Math.exp(-dt * 1.3), Math.exp(-dt * 1.3)];
+  for (let y = 0, j = 0; y < WY; y++) for (let x = 0; x < WX; x++, j++) {
+    const sx = clamp(x - old[1][j] * dt, 0, WX - 1.001), sy = clamp(y - old[2][j] * dt, 0, WY - 1.001), ix = sx | 0, iy = sy | 0, fx = sx - ix, fy = sy - iy, a = iy * WX + ix;
+    const l = x ? j - 1 : j, r = x < WX - 1 ? j + 1 : j, d = y ? j - WX : j, u = y < WY - 1 ? j + WX : j;
+    for (let i = 0; i < 3; i++) { const o = old[i]; wind[i][j] = mix(mix(mix(o[a], o[a + 1], fx), mix(o[a + WX], o[a + WX + 1], fx), fy), (o[l] + o[r] + o[d] + o[u]) / 4, .16) * fade[i]; }
+    windOut[j * 3] = wipe[j] * 255; windOut[j * 3 + 1] = 128 + wx[j] * 7.5; windOut[j * 3 + 2] = 128 + wy[j] * 7.5;
+  }
 }
 
 // Названия областей парят: расступаются перед курсором, их можно взять и бросить.
@@ -140,7 +169,7 @@ if (!calm && matchMedia('(hover:hover)').matches) {
 }
 
 const lenis = !calm && window.Lenis && matchMedia('(pointer:fine)').matches ? new Lenis({lerp: .085, smoothWheel: true, syncTouch: false}) : null;
-const top_ = $('.top'), intro = $('.intro'); let last = 0, lastY = scrollY, hideY = scrollY, gust = 0, T = 20, slow = 0, count = 0, skip = 0, drawn = false;
+const top_ = $('.top'), intro = $('.intro'); let last = 0, lastY = scrollY, hideY = scrollY, gust = 0, T = 20, slow = 0, count = 0, skip = 0, drawnAt = 0;
 const css = c => `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`;
 function frame(now) {
   if (!calm) requestAnimationFrame(frame);
@@ -149,7 +178,7 @@ function frame(now) {
   if (!calm) { T += dt * (1 + Math.min(Math.abs(vy) * .006, .3)); gust += clamp(vy, -30, 30) * .00006; look.x = mix(look.x, (ptr.x / vw - .5) * 2, .035); look.y = mix(look.y, (.5 - ptr.y / vh) * 2, .035); }
   s.c.slice(0, 3).forEach((c, i) => root.style.setProperty('--s' + i, css(c)));
   root.style.setProperty('--star', star.toFixed(3)); root.style.setProperty('--sun', sun.toFixed(3)); root.style.setProperty('--up', clamp(y / (root.scrollHeight - vh)).toFixed(4));
-  const c0 = s.c[0]; body.classList.toggle('high', c0[0] * .3 + c0[1] * .59 + c0[2] * .11 < .46);
+  const c0 = s.c[0]; body.classList.toggle('high', c0[0] * .3 + c0[1] * .59 + c0[2] * .11 < .46 && mist < .4);
   if (Math.abs(y - hideY) > 12) { top_.classList.toggle('away', y > hideY && y > 120); hideY = y; } top_.classList.toggle('solid', y > vh * .9);
   const fade = clamp(1.25 - y / vh * 3.2); intro.style.opacity = fade.toFixed(2); intro.style.visibility = fade ? '' : 'hidden';
   if (!calm) {
@@ -162,14 +191,18 @@ function frame(now) {
       n.el.style.transform = `translate3d(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px,0) rotate(${clamp(n.vx * .012, -7, 7).toFixed(2)}deg)`;
     }
   }
-  if (!calm) birds(dt, y, vy, mist, star);
-  for (let i = 0; i < wipe.length; i++) { wipe[i] *= 1 - dt * .42; wipeOut[i] = wipe[i] * 255; }
+  if (!calm) { birds(dt, y, vy, mist, star); blowOn(dt); }
   if (!U || (skip && ++count % skip)) return;
-  gl.viewport(0, 0, cv.width, cv.height); gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, WX, WY, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, wipeOut);
-  gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.look, look.x, look.y); for (const [k, v] of Object.entries({T, alt, pitch, mist, gust, calmTop: clamp(1.2 - y / vh * 2.6)})) gl.uniform1f(U[k], v);
-  gl.uniform3fv(U.haze, s.c[2]); gl.uniform3fv(U.lit, s.c[3]); gl.uniform3fv(U.shade, s.c[4]); gl.drawArrays(gl.TRIANGLES, 0, 3); drawn = true;
+  const w = Math.max(2, Math.round(vw * scale)), h = Math.max(2, Math.round(vh * scale)); if (w !== pw || h !== ph) { pw = w; ph = h; history(); }
+  // Поворот камеры компенсируем сдвигом прошлого кадра; чем быстрее подъём, тем меньше доверяем истории.
+  const vx_ = look.x * .12, vy_ = pitch + look.y * .08, m = Math.min(ph, pw * 1.4) / 2, step = clamp((now - drawnAt) / 1000, .001, .2); drawnAt = now; tick = (tick + 1) % 1024;
+  gl.useProgram(sky); gl.uniform2f(U.shift, was ? (vx_ - was[0]) * m / pw : 0, was ? (vy_ - was[1]) * m / ph : 0); gl.uniform1f(U.keep, was && !calm ? clamp(1 - Math.exp(-step * 6) + Math.abs(alt - was[2]) * 14, 0, .6) : 1); gl.uniform1f(U.tick, tick); was = [vx_, vy_, alt];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, past[1].f); gl.viewport(0, 0, pw, ph); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, past[0].t); gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, WX, WY, 0, gl.RGB, gl.UNSIGNED_BYTE, windOut);
+  gl.uniform2f(U.R, pw, ph); gl.uniform2f(U.look, look.x, look.y); for (const [k, v] of Object.entries({T, alt, pitch, mist, gust, calmTop: clamp(1.2 - y / vh * 2.6)})) gl.uniform1f(U[k], v);
+  gl.uniform3fv(U.haze, s.c[2]); gl.uniform3fv(U.lit, s.c[3]); gl.uniform3fv(U.shade, s.c[4]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  past.reverse(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(out); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, past[0].t); gl.uniform1i(V.P, 2); gl.uniform2f(V.R, cv.width, cv.height); gl.uniform2f(V.Q, pw, ph); gl.drawArrays(gl.TRIANGLES, 0, 3);
   // Слабая видеокарта: сначала снижаем разрешение облаков, затем частоту их кадров.
-  if (raw < 400 && now > 3000) slow = mix(slow, raw, .03); if (slow > 23 && now - tuned > 1500) { tuned = now; if (scale > .26) { scale *= .78; cv.width = Math.round(vw * scale); cv.height = Math.round(vh * scale); } else if (slow > 45) skip = Math.min(skip + 2, 6); }
+  if (raw < 400 && now > 3000) slow = mix(slow, raw, .03); if (slow > 23 && now - tuned > 1500) { tuned = now; if (scale > .26) scale *= .78; else if (slow > 45) skip = Math.min(skip + 2, 6); }
 }
 let tuned = 2500;
 size(); new ResizeObserver(size).observe(body); document.fonts?.ready.then(size);
