@@ -9,12 +9,12 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const S = (alt, pitch, mist, star, sun, ...c) => ({n: [alt, pitch, mist, star, sun], c: c.map(rgb)});
 const skies = {
   dawn: S(1.5, 1.42, 0, 0, .5, '#1358ba', '#3a8fe6', '#a9d6fb', '#ffffff', '#7fa8dc'),
-  dive: S(.9, .1, .55, 0, .4, '#3a8fe6', '#8cc6fa', '#dff0ff', '#ffffff', '#a9c8ec'),
-  mist: S(1.2, .8, 1, 0, 0, '#d3ebff', '#ecf6ff', '#ffffff', '#ffffff', '#d4e5f8'),
-  day: S(1.85, 1.16, 0, 0, .9, '#59b0f8', '#94d0ff', '#e6f5ff', '#ffffff', '#a3c6ee'),
-  warm: S(2.1, 1.24, 0, 0, 1, '#66b6f8', '#b3dcfd', '#ffe6d3', '#fffaf3', '#b3c5e8'),
-  azure: S(2.8, 1.2, 0, 0, .8, '#4da8f5', '#8acbff', '#d8efff', '#ffffff', '#98bfeb'),
-  space: S(3.9, 1.6, 0, 1, 0, '#050a2a', '#1a2f80', '#c98bb0', '#e6c3dc', '#2b3a8a'),
+  dive: S(1.15, .72, .5, 0, .4, '#3a8fe6', '#8cc6fa', '#dff0ff', '#ffffff', '#a9c8ec'),
+  mist: S(1.45, .95, 1, 0, 0, '#d3ebff', '#ecf6ff', '#ffffff', '#ffffff', '#d4e5f8'),
+  day: S(1.8, 1.02, 0, 0, .9, '#59b0f8', '#94d0ff', '#e6f5ff', '#ffffff', '#a3c6ee'),
+  warm: S(2.05, 1.08, 0, 0, 1, '#66b6f8', '#b3dcfd', '#ffe6d3', '#fffaf3', '#b3c5e8'),
+  azure: S(2.6, 1.05, 0, 0, .8, '#4da8f5', '#8acbff', '#d8efff', '#ffffff', '#98bfeb'),
+  space: S(3.4, 1.38, 0, 1, 0, '#050a2a', '#1a2f80', '#b57fb4', '#c3a2d6', '#28367f'),
 };
 
 const frag = `precision highp float;
@@ -34,6 +34,8 @@ void main(){vec2 s=gl_FragCoord.xy/R,uv=(2.*gl_FragCoord.xy-R)/min(R.y,R.x*1.4);
   if(d>.01){float l=clamp((d-map(p+sun*.42,t+3.)+wipe*.6)/.62,0.,1.);vec3 c=mix(shade,lit,clamp(l*.8+.42*smoothstep(-.7,1.6,p.y),0.,1.));
    c=mix(c,haze,1.-exp(-.0014*t*t));float a=min(d*(.42+.02*t),1.)*(1.-smoothstep(34.,46.,t));sum+=vec4(c*a,a)*(1.-sum.a);}
   t+=max(.075,.048*t);}
+ if(rd.y>.02){vec2 c=rd.xz/(rd.y+.16);float w=n3(vec3(c.x*.7+T*.012,c.y*1.9,5.))*.55+n3(vec3(c.x*1.9+T*.02,c.y*5.2,9.))*.3+n3(vec3(c.x*4.6,c.y*11.,2.))*.15;
+  float ci=smoothstep(.46,.8,w)*smoothstep(.02,.34,rd.y)*.62*(1.-calmTop*.85)*(1.-wipe);sum+=vec4(lit*ci,ci)*(1.-sum.a);}
  float fog=n3(vec3(uv*1.5,T*.12))*.6+n3(vec3(uv*3.4+4.,T*.17))*.4;float m=smoothstep(0.,1.,mist*2.1-fog*1.1)*(1.-wipe*.3);
  vec3 mc=mix(vec3(.9,.955,1.),vec3(1.),smoothstep(.25,.75,fog));sum=sum*(1.-m)+vec4(mc,1.)*m;
  gl_FragColor=sum;}`;
@@ -63,7 +65,7 @@ cv.addEventListener('webglcontextrestored', () => { setup(); size(); });
 // Разметка сцен по высоте страницы и предметов с собственной глубиной.
 let vh, vw, marks = [], floats = [], words = [], sayTop = 0, sayH = 0, landTop = 0, landEnd = 0;
 const say = $('.say'); say.innerHTML = ''; say.append(...say.dataset.t.split(/\s+/).flatMap(w => { const s = document.createElement('span'); s.textContent = w; words.push(s); return [s, ' ']; }));
-const depth = [['.ways h2', .1], ['.way:nth-of-type(1)', -.1], ['.way:nth-of-type(2)', -.26], ['.way:nth-of-type(3)', -.04], ['.job:nth-of-type(1)>*', -.05], ['.job:nth-of-type(2)>*', -.2], ['.job:nth-of-type(3)>*', -.1], ['dl div:nth-child(1)', -.04], ['dl div:nth-child(2)', -.16], ['dl div:nth-child(3)', -.28]].flatMap(([s, d]) => $$(s).map(el => ({el, d})));
+const depth = [['.ways h2', .1], ['.way:nth-of-type(1)', -.06], ['.way:nth-of-type(2)', -.16], ['.way:nth-of-type(3)', -.02], ['.job>div', -.16], ['.way:nth-of-type(1) p', -.05], ['dl div:nth-child(1)', -.04], ['dl div:nth-child(2)', -.16], ['dl div:nth-child(3)', -.28]].flatMap(([s, d]) => $$(s).map(el => ({el, d})));
 const topOf = el => { let y = 0; for (; el; el = el.offsetParent) y += el.offsetTop; return y; };
 function size() {
   vh = innerHeight; vw = innerWidth;
@@ -71,11 +73,12 @@ function size() {
   marks = [];
   for (const el of $$('[data-sky]')) { const y = topOf(el), h = el.offsetHeight, sky = skies[el.dataset.sky];
     if (el.matches('.hero')) { marks.push([0, sky], [vh * .12, sky], [h - vh * .95, skies.dive]); continue; }
-    const a = y - vh * .3, b = y + h - vh * .72; marks.push(...(b > a ? [[a, sky], [b, sky]] : [[(a + b) / 2, sky]])); }
-  marks.at(-2)[0] += vh * .25; // к звёздам выходим, когда белый текст ещё за нижним краем
+    const a = y - vh * .12, b = y + h - vh * .88; marks.push(...(b > a ? [[a, sky], [b, sky]] : [[(a + b) / 2, sky]])); }
+  marks.at(-2)[0] += vh * .02; // к звёздам выходим, когда белый текст ещё за нижним краем
   floats = depth.map(o => ({...o, c: topOf(o.el.closest('.job') || o.el) + (o.el.closest('.job') || o.el).offsetHeight / 2, k: vw < 760 ? .25 : 1}));
   sayTop = topOf(say); sayH = say.offsetHeight; const land = $('.land'); landTop = topOf(land); landEnd = landTop + land.offsetHeight;
   names.forEach(n => { n.hx = topLeft(n.el); n.hy = topOf(n.el) + n.el.offsetHeight / 2; });
+  const dpr = Math.min(devicePixelRatio || 1, 2); sky2.width = Math.round(vw * dpr); sky2.height = Math.round(vh * dpr);
   const st = $('.stars'), g = st.getContext('2d'); st.width = vw; st.height = vh; g.fillStyle = '#fff';
   for (let i = 0; i < vw * vh / 5200; i++) { g.globalAlpha = .25 + Math.random() * .75; g.beginPath(); g.arc(Math.random() * vw, Math.random() ** 1.5 * vh * .8, Math.random() ** 3 * 1.5 + .35, 0, 7); g.fill(); }
 }
@@ -84,6 +87,27 @@ function skyAt(y) {
   let i = marks.findIndex(m => m[0] >= y); if (i === 0) return marks[0][1]; if (i < 0) return marks.at(-1)[1];
   const [a, A] = marks[i - 1], [b, B] = marks[i], k = ease(clamp((y - a) / (b - a || 1)));
   return {n: A.n.map((v, j) => mix(v, B.n[j], k)), c: A.c.map((c, j) => c.map((v, q) => mix(v, B.c[j][q], k)))};
+}
+
+// Камера плывёт за прокруткой с инерцией: быстрый скролл не дёргает облака. Числа — время отклика в секундах.
+const LAG = [1.7, 1.7, .75, .5, .8]; let cam = null;
+function glide(to, dt) {
+  if (!cam || calm) return cam = to;
+  return cam = {n: to.n.map((v, i) => mix(cam.n[i], v, 1 - Math.exp(-dt / LAG[i]))), c: to.c.map((c, i) => c.map((v, q) => mix(cam.c[i][q], v, 1 - Math.exp(-dt / .5))))};
+}
+
+// Стая из 14 птиц, по одной на каждую область: держит строй, облетает курсор.
+const sky2 = $('.birds'), pen = sky2.getContext('2d'), flock = Array.from({length: 14}, (_, i) => { const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1; return {ox: -row * 34 - (i * 37 % 11), oy: side * row * 17 + (i * 53 % 9), s: 13 - row * .55, ph: i * 1.7, x: 0, y: 0, vx: 0, vy: 0}; });
+function birds(dt, y, vy, mist, star) {
+  pen.clearRect(0, 0, sky2.width, sky2.height); const show = clamp(1 - mist * 1.6) * (1 - star); if (show < .02) return;
+  const d = sky2.width / vw, small = vw < 760 ? .7 : 1, span = vw + 700, lx = (T * 34 + 260) % span - 80, ly = vh * (.4 + .07 * Math.sin(T * .16)) - (lx / vw) * vh * .16;
+  pen.setTransform(d, 0, 0, d, 0, 0); pen.fillStyle = body.classList.contains('high') ? '#fff' : '#0a2350'; pen.globalAlpha = show * .5;
+  for (const b of flock) {
+    const hx = lx + b.ox * small + Math.sin(T * .5 + b.ph) * 7, hy = ly + b.oy * small + Math.cos(T * .6 + b.ph) * 6, dx = hx + b.x - ptr.x, dy = hy + b.y - ptr.y, q = Math.hypot(dx, dy) || 1, push = ptr.on && q < 150 ? (1 - q / 150) * 1500 : 0;
+    b.vx += (-9 * b.x - 3 * b.vx + dx / q * push) * dt; b.vy += (-9 * b.y - 3 * b.vy + dy / q * push - clamp(vy, -30, 30) * 9) * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    const s = b.s * small, beat = Math.sin(T * 5.2 + b.ph) * clamp(Math.sin(T * .7 + b.ph) + .75, .12, 1), w = -s * (.22 + beat * .5), m = -s * (.42 + beat * .22);
+    pen.save(); pen.translate(hx + b.x, hy + b.y); pen.rotate(-.14 + clamp(b.vy * .003, -.4, .4)); pen.beginPath(); pen.moveTo(-s, w); pen.quadraticCurveTo(-s * .42, m, 0, 0); pen.quadraticCurveTo(s * .42, m, s, w); pen.quadraticCurveTo(s * .4, m + s * .24, 0, s * .2); pen.quadraticCurveTo(-s * .4, m + s * .24, -s, w); pen.fill(); pen.restore();
+  }
 }
 
 // Ветер: след курсора или пальца расчищает облака, потом они медленно смыкаются.
@@ -121,8 +145,8 @@ const css = c => `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`;
 function frame(now) {
   if (!calm) requestAnimationFrame(frame);
   const raw = now - last, dt = Math.min(raw / 1000, .05); last = now; lenis?.raf(now);
-  const y = scrollY, vy = y - lastY; lastY = y; const s = skyAt(y), [alt, pitch, mist, star, sun] = s.n;
-  if (!calm) { T += dt * (1 + Math.min(Math.abs(vy) * .06, 3)); gust += vy * .00042; look.x = mix(look.x, (ptr.x / vw - .5) * 2, .035); look.y = mix(look.y, (.5 - ptr.y / vh) * 2, .035); }
+  const y = scrollY, vy = y - lastY; lastY = y; const s = glide(skyAt(y), dt), [alt, pitch, mist, star, sun] = s.n;
+  if (!calm) { T += dt * (1 + Math.min(Math.abs(vy) * .006, .3)); gust += clamp(vy, -30, 30) * .00006; look.x = mix(look.x, (ptr.x / vw - .5) * 2, .035); look.y = mix(look.y, (.5 - ptr.y / vh) * 2, .035); }
   s.c.slice(0, 3).forEach((c, i) => root.style.setProperty('--s' + i, css(c)));
   root.style.setProperty('--star', star.toFixed(3)); root.style.setProperty('--sun', sun.toFixed(3)); root.style.setProperty('--up', clamp(y / (root.scrollHeight - vh)).toFixed(4));
   const c0 = s.c[0]; body.classList.toggle('high', c0[0] * .3 + c0[1] * .59 + c0[2] * .11 < .46);
@@ -138,6 +162,7 @@ function frame(now) {
       n.el.style.transform = `translate3d(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px,0) rotate(${clamp(n.vx * .012, -7, 7).toFixed(2)}deg)`;
     }
   }
+  if (!calm) birds(dt, y, vy, mist, star);
   for (let i = 0; i < wipe.length; i++) { wipe[i] *= 1 - dt * .42; wipeOut[i] = wipe[i] * 255; }
   if (!U || (skip && ++count % skip)) return;
   gl.viewport(0, 0, cv.width, cv.height); gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, WX, WY, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, wipeOut);

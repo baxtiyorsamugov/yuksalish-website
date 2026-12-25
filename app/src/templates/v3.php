@@ -23,6 +23,7 @@ require __DIR__.'/variants.php';
 <a class="skip" href="#main"><?= $t('skip') ?></a>
 <div class="sky" aria-hidden="true"><canvas class="stars"></canvas><i class="sun"></i></div>
 <canvas class="clouds" aria-hidden="true"></canvas>
+<canvas class="birds" aria-hidden="true"></canvas>
 <div class="rise" aria-hidden="true"><i></i></div>
 <header class="top">
   <a class="logo" href="/v3/<?= $lang ?>"><img src="/assets/images/yuksalish-logo.png" width="152" height="46" alt="Yuksalish"></a>
@@ -51,7 +52,7 @@ require __DIR__.'/variants.php';
 <section class="work" data-sky="warm" aria-labelledby="work">
   <div class="head"><h2 id="work"><?= $t('featured') ?></h2><a class="line" href="<?= $u('projects') ?>"><?= $t('all_projects') ?></a></div>
   <?php foreach ([$first, ...$projects] as $p): ?>
-  <a class="job" href="<?= $u('project_detail/'.$p['id']) ?>"><figure><img src="<?= $e($p['image']) ?>" width="1280" height="853" alt="" loading="lazy" draggable="false"></figure><div><h3 lang="<?= $l($p) ?>"><?= $name($p) ?></h3><p><?= $cat($p) ?>, <?= $date($p) ?></p></div></a>
+  <a class="job" href="<?= $u('project_detail/'.$p['id']) ?>"><figure><img src="<?= $e($p['image']) ?>" width="1280" height="853" alt="" loading="lazy" draggable="false"></figure><div><h3 lang="<?= $l($p) ?>"><?= $name($p) ?></h3><p><?= $cat($p) ?>, <?= $date($p) ?></p><?php foreach (['project_period','project_audience'] as $k): if (!empty($p[$k])): ?><p class="fact"><span><?= $t($k) ?></span><span lang="<?= $l($p) ?>"><?= $e($p[$k]) ?></span></p><?php endif; endforeach ?></div></a>
   <?php endforeach ?>
 </section>
 
