@@ -6,11 +6,15 @@ $translations = require __DIR__ . '/translations.php';
 $languages = ['uz'=>['O‘zbekcha','uz-Latn'], 'uzc'=>['Ўзбекча','uz-Cyrl'], 'ru'=>['Русский','ru'], 'en'=>['English','en']];
 $path = trim(rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'), '/');
 $segments = $path === '' ? [] : explode('/', $path);
+// /v2, /v3 и /v3/{lang}: варианты главной на утверждение, остальные адреса не меняются.
+$variant = in_array($segments[0] ?? '', ['v2','v3'], true) ? $segments[0] : null;
+if ($variant) { array_shift($segments); $path = implode('/', $segments); }
 $lang = isset($languages[$segments[0] ?? '']) ? array_shift($segments) : 'uz';
 if ($path === '' && is_string($_GET['lang'] ?? null) && isset($languages[$_GET['lang']])) $lang = $_GET['lang'];
 $page = $segments[0] ?? 'home';
 $id = $segments[1] ?? null;
 if (count($segments) > 2 || ($path !== '' && !preg_match('/^(uz|uzc|ru|en)(\/|$)/', $path))) $page = '404';
+if ($variant && $page !== 'home') $page = '404';
 $aliases = ['project'=>'projects','hududiy'=>'regions','membership'=>'join','books'=>'library','audit'=>'reports','activities'=>'mission','jamoatchilik'=>'councils','csonewsletter'=>'newsletter','social2'=>'activity'];
 if (isset($aliases[$page]) && $id === null) { header('Location: /'.$lang.'/'.$aliases[$page], true, 301); exit; }
 function e(mixed $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -57,6 +61,8 @@ header('Content-Type: text/html; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+// Только для вариантов: шрифты Google и узоры /v2, которые скрипт рисует в blob. При утверждении шрифты перенести в assets/fonts.
+if ($variant && $page === 'home') header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' blob:; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
 $detailCollections = ['news_detail'=>'news','project_detail'=>'projects','experts_detail'=>'experts','events_detail'=>'events'];
 $validPages = ['home','about','mission','structure','team','reports','activity','projects','news','regions','region','join','partners','contacts','experts','events','library','newsletter','councils'];
 $item = null;
@@ -83,4 +89,4 @@ if ($item && isset($item['name'])) $title = $item['name'];
 if ($page === 'region') $title = $regions[$id]['names'][['uz'=>0,'uzc'=>1,'ru'=>2,'en'=>3][$lang]];
 $description = t('hero_text');
 if ($item && isset($item['translations'])) $description = $repository->localized($item, $lang)['excerpt'];
-require __DIR__.'/templates/layout.php';
+require __DIR__.($variant && $page === 'home' ? '/templates/'.$variant.'.php' : '/templates/layout.php');

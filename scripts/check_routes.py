@@ -26,9 +26,13 @@ for language in ['uz','uzc','ru','en']:
         assert status==200,(language,route,status)
         assert 'Fatal error' not in body and 'Warning:' not in body,(language,route)
         checked+=1
+    for variant in ['v2','v3']:
+        status,_,body=request(f'/{variant}/{language}')
+        assert status==200 and variant+'.css' in body and 'Warning:' not in body,(variant,language)
+        checked+=1
     status,_,body=request('/?lang='+language)
     assert status==200 and '<h1' in body
-for route in ['/uz/news_detail/999999','/en/unknown','/uz/region/unknown','/uz/news/extra/path','/assets/../src/data/content.json']:
+for route in ['/v2/uz/projects','/v3/unknown','/uz/news_detail/999999','/en/unknown','/uz/region/unknown','/uz/news/extra/path','/assets/../src/data/content.json']:
     status,_,_=request(route)
     assert status==404,(route,status)
     checked+=1
